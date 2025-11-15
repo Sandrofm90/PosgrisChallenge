@@ -1,0 +1,257 @@
+{
+  "info": {
+    "_postman_id": "15dbf6c6-825c-4e6f-9e45-212501841fb9",
+    "name": "Route Planner API (FastAPI + PostGIS)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Requests to exercise health, route CRUD-like reads, metrics preview, and spatial queries."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Ensure baseUrl exists (useful if you forgot to load the environment)",
+          "if (!pm.environment.get('baseUrl')) {",
+          "  pm.environment.set('baseUrl', 'http://localhost:8000');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            ""
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.code === 200);",
+              "const json = pm.response.json();",
+              "pm.test('Has status ok', () => json && json.status && json.status.toLowerCase() === 'ok');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Routes",
+      "item": [
+        {
+          "name": "Create Route (sample)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sample Madrid Loop\",\n  \"waypoints\": [\n    {\n      \"latitude\": 40.4168,\n      \"longitude\": -3.7038,\n      \"order\": 1\n    },\n    {\n      \"latitude\": 40.4183,\n      \"longitude\": -3.706,\n      \"order\": 2\n    },\n    {\n      \"latitude\": 40.4202,\n      \"longitude\": -3.705,\n      \"order\": 3\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/routes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "routes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200/201-ish', () => pm.response.code >= 200 && pm.response.code < 300);",
+                  "const json = pm.response.json();",
+                  "pm.test('Has id', () => json && json.id);",
+                  "pm.test('Has name and total_distance_m', () => json.name && typeof json.total_distance_m !== 'undefined');",
+                  "if (json && json.id) { pm.environment.set('routeId', String(json.id)); }",
+                  "if (json && json.provider) { pm.environment.set('provider', json.provider); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Routes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/routes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "routes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "const arr = pm.response.json();",
+                  "pm.test('Returns an array', () => Array.isArray(arr));",
+                  "// Capture an id if missing",
+                  "if (!pm.environment.get('routeId') && Array.isArray(arr) && arr.length) {",
+                  "  pm.environment.set('routeId', String(arr[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Route by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/routes/{{routeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "routes",
+                "{{routeId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "const json = pm.response.json();",
+                  "pm.test('Has waypoints array', () => Array.isArray(json.waypoints));",
+                  "pm.test('Has legs array', () => Array.isArray(json.legs));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nearby Routes (5km around Puerta del Sol)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/routes/nearby?lat={{lat}}&lng={{lng}}&radius={{radius}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "routes",
+                "nearby"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lng",
+                  "value": "{{lng}}"
+                },
+                {
+                  "key": "radius",
+                  "value": "{{radius}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "pm.test('Returns array', () => Array.isArray(pm.response.json()));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Metrics",
+      "item": [
+        {
+          "name": "Preview Metrics (no DB write)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"waypoints\": [\n    {\n      \"latitude\": 40.4168,\n      \"longitude\": -3.7038,\n      \"order\": 1\n    },\n    {\n      \"latitude\": 40.4202,\n      \"longitude\": -3.705,\n      \"order\": 2\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/metrics/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "metrics",
+                "preview"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "const json = pm.response.json();",
+                  "pm.test('Has geodesic_total_m', () => typeof json.geodesic_total_m !== 'undefined');",
+                  "if (json && typeof json.geodesic_total_m !== 'undefined') { pm.environment.set('preview_total_m', json.geodesic_total_m); }",
+                  "pm.test('Provider status present', () => typeof json.provider_status !== 'undefined');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
